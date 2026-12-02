@@ -6,6 +6,9 @@ on:
   pull_request:
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -82,3 +85,16 @@ jobs:
           path: |
             app/build/outputs/apk/debug/app-debug.apk
             app/build/outputs/apk/release/app-release.apk
+
+      - name: Publish downloadable release
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp app/build/outputs/apk/debug/app-debug.apk SkyShield-debug.apk
+          cp app/build/outputs/apk/release/app-release.apk SkyShield-release.apk
+          gh release delete latest --cleanup-tag -y || true
+          gh release create latest SkyShield-debug.apk SkyShield-release.apk \
+            --title "SkyShield latest build" \
+            --notes "SkyShield-debug.apk = test build. SkyShield-release.apk = release build (self-signed)." \
+            --target "$GITHUB_SHA"
