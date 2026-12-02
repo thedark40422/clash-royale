@@ -41,7 +41,7 @@ data class AdsbAc(
 
 data class AlertRec(
     val timeMs: Long, val level: Level, val method: String, val cls: String, val label: String,
-    val confidence: Float, val direction: String, val explanation: String, val shot: String?
+    val confidence: Float, val direction: String, val explanation: String, val shot: String? = null
 ) {
     fun toJson(): JSONObject = JSONObject().put("t", timeMs).put("lv", level.name).put("m", method)
         .put("c", cls).put("l", label).put("cf", confidence.toDouble()).put("d", direction)
