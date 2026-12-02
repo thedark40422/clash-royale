@@ -49,8 +49,14 @@ jobs:
       - name: Build debug + release APKs
         shell: bash
         run: |
-          gradle --no-daemon assembleDebug assembleRelease 2>&1 | tee build.log
-          exit ${PIPESTATUS[0]}
+          for i in 1 2 3; do
+            gradle --no-daemon assembleDebug assembleRelease 2>&1 | tee build.log
+            code=${PIPESTATUS[0]}
+            [ "$code" -eq 0 ] && exit 0
+            grep -qE "status code 429|Could not GET|Could not HEAD|timed out|Connection reset" build.log || exit "$code"
+            echo "Network hiccup, retrying in 30s (attempt $i)"; sleep 30
+          done
+          exit 1
 
       - name: Report build errors
         if: failure()
