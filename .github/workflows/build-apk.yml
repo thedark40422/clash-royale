@@ -1,0 +1,63 @@
+name: Build SkyShield APKs
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      # Release signing: use your own key if you add the secrets below, otherwise a throw-away key is generated.
+      # (A throw-away key works for sideloading, but each build gets a different signature, so Android
+      #  will refuse to install a new build over an old one. Add the secrets for stable updates.)
+      - name: Prepare signing key
+        env:
+          KS_B64: ${{ secrets.SKYSHIELD_KEYSTORE_B64 }}
+          KS_PASS: ${{ secrets.SKYSHIELD_STORE_PASS }}
+          KS_ALIAS: ${{ secrets.SKYSHIELD_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.SKYSHIELD_KEY_PASS }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/ks"
+          if [ -n "$KS_B64" ]; then
+            echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/ks/release.jks"
+            A="$KS_ALIAS"; SP="$KS_PASS"; KP="$KEY_PASS"
+          else
+            A="skyshield"; SP="skyshield-ci"; KP="skyshield-ci"
+            keytool -genkeypair -v -keystore "$RUNNER_TEMP/ks/release.jks" -alias "$A" \
+              -keyalg RSA -keysize 2048 -validity 10000 -storepass "$SP" -keypass "$KP" \
+              -dname "CN=SkyShield, O=SkyShield, C=US"
+          fi
+          echo "SKYSHIELD_KEYSTORE=$RUNNER_TEMP/ks/release.jks" >> "$GITHUB_ENV"
+          echo "SKYSHIELD_STORE_PASS=$SP" >> "$GITHUB_ENV"
+          echo "SKYSHIELD_KEY_ALIAS=$A" >> "$GITHUB_ENV"
+          echo "SKYSHIELD_KEY_PASS=$KP" >> "$GITHUB_ENV"
+
+      - name: Build debug + release APKs
+        run: gradle --no-daemon assembleDebug assembleRelease
+
+      - name: Verify APKs exist
+        run: |
+          ls -lh app/build/outputs/apk/debug/*.apk app/build/outputs/apk/release/*.apk
+          test -s app/build/outputs/apk/debug/app-debug.apk
+          test -s app/build/outputs/apk/release/app-release.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SkyShield-APKs
+          path: |
+            app/build/outputs/apk/debug/app-debug.apk
+            app/build/outputs/apk/release/app-release.apk
