@@ -1,3 +1,5 @@
+import java.net.URL
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -73,7 +75,7 @@ val downloadModel by tasks.registering {
     doLast {
         modelFile.parentFile.mkdirs()
         val url = "https://storage.googleapis.com/mediapipe-models/object_detector/efficientdet_lite0/float32/1/efficientdet_lite0.tflite"
-        java.net.URL(url).openStream().use { input -> modelFile.outputStream().use { input.copyTo(it) } }
+        URL(url).openStream().use { input -> modelFile.outputStream().use { input.copyTo(it) } }
         check(modelFile.length() > 1_000_000L) { "Model download looks incomplete" }
     }
 }
