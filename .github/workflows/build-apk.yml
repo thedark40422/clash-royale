@@ -47,7 +47,22 @@ jobs:
           echo "SKYSHIELD_KEY_PASS=$KP" >> "$GITHUB_ENV"
 
       - name: Build debug + release APKs
-        run: gradle --no-daemon assembleDebug assembleRelease
+        shell: bash
+        run: |
+          gradle --no-daemon assembleDebug assembleRelease 2>&1 | tee build.log
+          exit ${PIPESTATUS[0]}
+
+      - name: Report build errors
+        if: failure()
+        run: |
+          python3 - <<'PY'
+          import re
+          t = open('build.log', errors='replace').read().splitlines()
+          key = [l[:300] for l in t if re.search(r'^e: |error:|What went wrong|Execution failed|Caused by|Could not|Unresolved|FAILED|Exception', l)][:40]
+          out = '\n'.join(key + ['--- tail ---'] + [l[:300] for l in t[-40:]])
+          out = out.replace('%', '%25').replace('\r', '').replace('\n', '%0A')
+          print('::error title=BuildLog::' + out[:30000])
+          PY
 
       - name: Verify APKs exist
         run: |
